@@ -109,7 +109,9 @@ class EhfLevel1Test(unittest.TestCase):
         self.assertIsNone(re.search(r"caroo|karoo", script_without_urls, flags=re.I))
         self.assertNotIn("Facilitator:", self.script)
         self.assertNotIn("date to be confirmed", self.html)
-        self.assertNotIn("mailto:", self.html + self.script)
+        # mailto is only the email fallback shown when the form service fails
+        self.assertNotIn("mailto:", self.html)
+        self.assertEqual(self.script.count('"mailto:"'), 1)
         self.assertNotIn("carl.e.nissen", self.html + self.script)
         self.assertNotIn("Online payment is being set up", self.html)
         self.assertNotIn("location to be confirmed", self.html)
@@ -233,6 +235,54 @@ process.stdout.write(JSON.stringify({
         self.assertNotIn("e-Transfer to", wait_text)
         self.assertIn("pay", data["nopay"].lower())
         self.assertIn("phone", data["bad"].lower())
+
+    def test_email_fallback(self):
+        data = self.run_node(r"""
+const full = E.buildRegistration(base, false);
+const half = E.buildRegistration(Object.assign({}, base, {payment: 'Half now, half at arrival'}), false);
+const later = E.buildRegistration(Object.assign({}, base, {attendance: '3rd ($111)'}), false);
+const wait = E.buildRegistration(Object.assign({}, base, {payment: ''}), true);
+const out = {};
+for (const [k, b] of Object.entries({full, half, later, wait})) {
+  const f = E.fallback(b);
+  const u = new URL(f.href);
+  out[k] = {to: u.pathname, subject: u.searchParams.get('subject'), body: u.searchParams.get('body'), lead: f.lead, button: f.button, steps: f.steps};
+}
+process.stdout.write(JSON.stringify(out));
+""")
+        for key in ("full", "half", "later", "wait"):
+            self.assertEqual(data[key]["to"], TO, key)
+        self.assertEqual(data["full"]["subject"], "EHF Level 1 registration")
+        self.assertEqual(data["full"]["lead"], "Our form is busy. Tap below to send your registration by email.")
+        for fact in ("Name: Sample Guest", "Email: guest@example.com", "Phone: (905) 555-0100",
+                     "Price level: First time ($444)", "Payment choice: Pay in full", "Amount: $501.72"):
+            self.assertIn(fact, data["full"]["body"], fact)
+        self.assertIn("Payment choice: Half now, half at arrival", data["half"]["body"])
+        self.assertIn("Amount: $250.86 now, $250.86 at arrival", data["half"]["body"])
+        self.assertIn("Amount: To be confirmed", data["later"]["body"])
+        steps = " ".join(data["full"]["steps"])
+        self.assertIn("Send your e-Transfer to quanyin144@gmail.com to secure your spot.", steps)
+        self.assertIn("Amount to send: $501.72.", steps)
+        self.assertIn("Reference: Sample Guest EHF Level 1", steps)
+        self.assertIn("No refunds, but if you can\u2019t make it, your spot carries over to the next course.", steps)
+        self.assertIn("Amount to send now: $250.86. The other $250.86 is due at arrival.", " ".join(data["half"]["steps"]))
+        self.assertEqual(data["wait"]["subject"], "EHF Level 1 waiting list")
+        self.assertEqual(data["wait"]["button"], "Send my waiting list by email")
+        self.assertNotIn("Payment choice", data["wait"]["body"])
+        self.assertIn("No payment yet.", " ".join(data["wait"]["steps"]))
+        self.assertIn('id="fallback"', self.html)
+        self.assertIn('id="fallback-mail"', self.html)
+        self.assertNotIn("Sorry", self.script)
+
+    def test_copy_rules(self):
+        import re as _re
+        texts = []
+        for m in _re.finditer(r'"((?:[^"\\]|\\.)*)"', self.script):
+            texts.append(m.group(1))
+        texts.append(plain_html(self.html))
+        for t in texts:
+            for sentence in _re.split(r"[.!?]", t):
+                self.assertLess(len(_re.findall(r"\band\b", sentence, flags=_re.I)), 2, sentence)
 
     def test_config_constants(self):
         data = self.run_node(r"process.stdout.write(JSON.stringify(E.CONFIG));")

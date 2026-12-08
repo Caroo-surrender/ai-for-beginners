@@ -65,6 +65,9 @@ button.secondary{background:#fff;color:var(--ink);border:1px solid #d7bfe0;margi
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #d41488;outline-offset:2px}
 [hidden]{display:none !important}
 #confirm-lines p{margin:.5rem 0}#confirm-lines p:first-child{font-weight:800;font-size:1.15rem}
+.fallback{margin-top:1rem;border:1.5px solid var(--violet);border-radius:14px;padding:.2rem 1rem 1rem;background:#fff}
+#fallback-lead{font-weight:800;font-size:1.15rem}
+#fallback-steps p{margin:.6rem 0 0}#fallback-steps p:first-child{font-weight:800}
 #form-error{color:#8a1c45;font-weight:800}
 pre{white-space:pre-wrap;word-break:break-word;background:#fff;border-radius:12px;padding:.8rem;border:1px solid var(--line);font-family:ui-monospace,monospace;font-size:.85rem}
 footer{text-align:center;margin:1.4rem 0 .2rem;color:var(--muted)}
@@ -157,6 +160,12 @@ footer a{font-weight:800}
 <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
 <button type="submit" id="submit-btn">Register</button>
 </form>
+
+<section id="fallback" class="fallback" hidden aria-live="polite">
+<p id="fallback-lead" tabindex="-1">Our form is busy. Tap below to send your registration by email.</p>
+<a class="mail" id="fallback-mail" href="">Send my registration by email</a>
+<div id="fallback-steps"></div>
+</section>
 
 <section id="confirm" hidden aria-live="polite">
 <h2 id="confirm-title" tabindex="-1">You’re registered.</h2>

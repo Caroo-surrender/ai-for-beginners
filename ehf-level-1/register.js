@@ -105,6 +105,7 @@
       waitlist: waitlist,
       due: due,
       payment: payment,
+      input: { name: name, email: email, phone: phone, city: city, attendance: attendance, overnight: overnight, questions: questions },
       reference: name + " EHF Level 1",
       canonical: CANONICAL
     };
@@ -133,6 +134,54 @@
     lines.push("Reference: " + built.reference);
     lines.push(CONFIG.REFUND_LINE);
     return { title: "You\u2019re registered.", lines: lines };
+  }
+
+
+  function amountText(built) {
+    if (!built.due) return "To be confirmed";
+    return built.due.later ? built.due.now + " now, " + built.due.later + " at arrival" : built.due.now;
+  }
+
+  // Used only if the form service does not answer. Builds a ready-to-send email.
+  function fallback(built) {
+    var i = built.input;
+    var kind = built.waitlist ? "waiting list" : "registration";
+    var lines = [
+      "Name: " + i.name,
+      "Email: " + i.email,
+      "Phone: " + i.phone,
+      "Town/city: " + i.city,
+      "Price level: " + i.attendance,
+      "Overnight stay: " + i.overnight
+    ];
+    if (!built.waitlist) {
+      lines.push("Payment choice: " + built.payment);
+      lines.push("Amount: " + amountText(built));
+    }
+    if (i.questions) lines.push("Questions: " + i.questions);
+    var subject = "EHF Level 1 " + kind;
+    var href = "mailto:" + CONFIG.ETRANSFER_TO + "?subject=" + encodeURIComponent(subject) +
+      "&body=" + encodeURIComponent(lines.join("\n"));
+
+    var steps = [];
+    if (built.waitlist) {
+      steps.push("No payment yet. We\u2019ll contact you about the next course, " + CONFIG.NEXT_COURSE + ".");
+    } else {
+      steps.push("Send your e-Transfer to " + CONFIG.ETRANSFER_TO + " to secure your spot.");
+      steps.push(built.due
+        ? "Amount to send" + (built.due.later ? " now: " + built.due.now + ". The other " + built.due.later + " is due at arrival." : ": " + built.due.now + ".")
+        : "We\u2019ll email you the amount for your price level.");
+      steps.push("Reference: " + built.reference);
+      steps.push(CONFIG.REFUND_LINE);
+    }
+    return {
+      lead: "Our form is busy. Tap below to send your " + kind + " by email.",
+      button: "Send my " + kind + " by email",
+      href: href,
+      subject: subject,
+      body: lines.join("\n"),
+      steps: steps
+    };
   }
 
   function showError(message) {
@@ -166,6 +215,26 @@
     }
   }
 
+
+  function showFallback(built) {
+    var f = fallback(built);
+    document.getElementById("form-error").hidden = true;
+    document.getElementById("fallback-lead").textContent = f.lead;
+    var link = document.getElementById("fallback-mail");
+    link.href = f.href;
+    link.textContent = f.button;
+    var box = document.getElementById("fallback-steps");
+    box.textContent = "";
+    f.steps.forEach(function (line) {
+      var p = document.createElement("p");
+      p.textContent = line;
+      box.appendChild(p);
+    });
+    var panel = document.getElementById("fallback");
+    panel.hidden = false;
+    document.getElementById("fallback-lead").focus();
+  }
+
   function wire(form) {
     var confirmPanel = document.getElementById("confirm");
     var submit = document.getElementById("submit-btn");
@@ -180,11 +249,15 @@
       }
       if (form.querySelector("[name=_honey]").value) return;
       document.getElementById("form-error").hidden = true;
+      document.getElementById("fallback").hidden = true;
       var label = submit.textContent;
       submit.disabled = true;
       submit.textContent = "Sending\u2026";
 
+      var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, 12000) : null;
       fetch(ENDPOINT, {
+        signal: controller ? controller.signal : undefined,
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify(built.payload)
@@ -210,8 +283,9 @@
         confirmPanel.hidden = false;
         document.getElementById("confirm-title").focus();
       }).catch(function () {
-        showError("Sorry, that didn\u2019t go through, and nothing has been sent. Please try again. If it keeps happening, email " + CONFIG.ETRANSFER_TO + ".");
+        showFallback(built);
       }).then(function () {
+        if (timer) clearTimeout(timer);
         submit.disabled = false;
         submit.textContent = label;
       });
@@ -226,6 +300,7 @@
     OVERNIGHT: OVERNIGHT,
     PAYMENT: PAYMENT,
     buildRegistration: buildRegistration,
+    fallback: fallback,
     confirmation: confirmation
   };
 
