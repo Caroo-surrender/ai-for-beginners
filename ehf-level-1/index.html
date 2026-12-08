@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EHF Level 1</title>
 <link rel="canonical" href="https://caroo-surrender.github.io/ai-for-beginners/ehf-level-1/">
-<meta name="description" content="EHF Level 1 Certification Course. January 2027, date to be confirmed. The Light House, 15606 The Gore Rd, Caledon East, ON L7C 3E5. $444 CAD. 12 maximum, any combination of 12 total paying people.">
+<meta name="description" content="EHF Level 1 Certification Course. January 16–17, 2027. The Light House, 15606 The Gore Rd, Caledon East, ON L7C 3E5. $444 CAD plus HST. 12 maximum, any combination of 12 total paying people.">
 <meta name="theme-color" content="#f4e9f8">
 <meta property="og:title" content="EHF Level 1">
-<meta property="og:description" content="EHF Level 1 Certification Course. January 2027, date to be confirmed. The Light House, 15606 The Gore Rd, Caledon East, ON L7C 3E5. $444 CAD.">
+<meta property="og:description" content="EHF Level 1 Certification Course. January 16–17, 2027. The Light House, 15606 The Gore Rd, Caledon East, ON L7C 3E5. $444 CAD plus HST.">
 <meta property="og:url" content="https://caroo-surrender.github.io/ai-for-beginners/ehf-level-1/">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://caroo-surrender.github.io/ai-for-beginners/ehf-level-1/img/class.webp">
@@ -64,6 +64,7 @@ button[type=submit],.mail{background:var(--magenta);color:#fff;margin-top:1rem}
 button.secondary{background:#fff;color:var(--ink);border:1px solid #d7bfe0;margin-top:.6rem}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #d41488;outline-offset:2px}
 [hidden]{display:none !important}
+#confirm-lines p{margin:.5rem 0}#confirm-lines p:first-child{font-weight:800;font-size:1.15rem}
 #form-error{color:#8a1c45;font-weight:800}
 pre{white-space:pre-wrap;word-break:break-word;background:#fff;border-radius:12px;padding:.8rem;border:1px solid var(--line);font-family:ui-monospace,monospace;font-size:.85rem}
 footer{text-align:center;margin:1.4rem 0 .2rem;color:var(--muted)}
@@ -89,10 +90,7 @@ footer a{font-weight:800}
 
 <section class="card" id="details">
 <h2>Details</h2>
-<div class="placeholder">
-<p class="placeholder-tag">Placeholder</p>
-<p class="when">January 2027, date to be confirmed</p>
-</div>
+<p class="when">January 16–17, 2027</p>
 <p class="where"><a href="https://www.google.com/maps/search/?api=1&amp;query=The+Light+House+15606+The+Gore+Rd+Caledon+East+ON+L7C+3E5">The Light House, 15606 The Gore Rd, Caledon East, ON L7C 3E5</a></p>
 <p>12 maximum, any combination of 12 total paying people.</p>
 <p><b>Prerequisite.</b> Complete the Quan Yin Virtual Classes (online) first.</p>
@@ -110,8 +108,8 @@ footer a{font-weight:800}
 <li><span>4th time</span><span>$55</span></li>
 <li><span>5th time and beyond</span><span>by donation</span></li>
 </ul>
-<p class="fine">All prices in CAD.</p>
-<p class="note">Online payment is being set up. We'll confirm your spot and send payment details after you register.</p>
+<p class="fine">All prices in CAD, plus HST.</p>
+<p class="note" id="pay-note">Secure your spot by e-Transfer to <span class="etransfer-to">quanyin144@gmail.com</span>. Pay in full or pay half now and half at arrival. <span id="refund-line">No refunds, but if you can’t make it, your spot carries over to the next course.</span></p>
 </section>
 
 <section class="card" id="sleeping">
@@ -121,10 +119,9 @@ footer a{font-weight:800}
 
 <section class="card" id="register-card">
 <h2>Register</h2>
-<p>Preparing this email does not register you. You are registered only after you press Send in your email app.</p>
-<p>The subject is <b>Register EHF Level 1 January 2027</b>.</p>
+<p id="register-intro"></p>
 <p id="form-error" role="alert" hidden></p>
-<form id="reg" method="post" action="https://caroo-surrender.github.io/ai-for-beginners/ehf-level-1/">
+<form id="reg" method="post" action="#" novalidate>
 <label for="name">Full name</label>
 <input id="name" name="name" required autocomplete="name" maxlength="60">
 <label for="email">Email</label>
@@ -148,23 +145,23 @@ footer a{font-weight:800}
 <label class="choice"><input type="radio" name="overnight" value="1 night"> 1 night</label>
 <label class="choice"><input type="radio" name="overnight" value="2 nights"> 2 nights</label>
 </fieldset>
+<fieldset id="pay-fieldset">
+<legend>Payment</legend>
+<p class="fine">Paid by e-Transfer to <span class="etransfer-to">quanyin144@gmail.com</span> after you register. HST is included in the amounts below, which are for the first-time price.</p>
+<label class="choice"><input type="radio" name="payment" value="Pay in full" required> <span>Pay in full <span class="fine"><span id="pay-full-amt">$501.72</span> ($444 + HST)</span></span></label>
+<label class="choice"><input type="radio" name="payment" value="Half now, half at arrival"> <span>Half now, half at arrival <span class="fine"><span id="pay-half-amt">$250.86</span> now ($222 + HST), <span id="pay-half-bal">$250.86</span> at arrival</span></span></label>
+</fieldset>
 <label for="questions">Any questions</label>
 <textarea id="questions" name="questions" maxlength="200" rows="4"></textarea>
 <p class="fine">Optional.</p>
-<button type="submit">Prepare my registration email</button>
+<input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+<button type="submit" id="submit-btn">Register</button>
 </form>
 
 <section id="confirm" hidden aria-live="polite">
-<h2 id="confirm-title" tabindex="-1">Send this email to register</h2>
-<p>This message has not been sent. Preparing it does not register you. You are registered only after you press Send in your email app.</p>
-<p><b>To</b><br><span id="confirm-to"></span></p>
-<p><b>Subject</b><br><span id="confirm-subject"></span></p>
-<pre id="confirm-body"></pre>
-<p class="fine">If the email app does not open, copy the message and send it yourself to carl.e.nissen@gmail.com.</p>
-<a class="mail" id="mail-open" href="">Open email app</a>
-<button type="button" class="secondary" id="copy-mail">Copy message</button>
-<button type="button" class="secondary" id="edit-reg">Edit details</button>
-<p id="copy-status" role="status"></p>
+<h2 id="confirm-title" tabindex="-1">You’re registered.</h2>
+<div id="confirm-lines"></div>
+</section>
 </section>
 </section>
 
@@ -174,7 +171,7 @@ footer a{font-weight:800}
 </footer>
 </main>
 <noscript>
-<p>Preparing an email on this page does not register you. You are registered only after you press Send. Email carl.e.nissen@gmail.com. Use the subject Register EHF Level 1 January 2027. Include your full name, email, phone, town/city, whether this is your first time, 2nd, 3rd, 4th, or 5th+, overnight stay (No, 1 night, or 2 nights), and any questions.</p>
+<p>This form needs JavaScript. To register, email quanyin144@gmail.com with your full name, email, phone, town/city, whether this is your first time, 2nd, 3rd, 4th, or 5th+, overnight stay (No, 1 night, or 2 nights), and how you would like to pay.</p>
 </noscript>
 <script src="register.js" defer></script>
 </body>
