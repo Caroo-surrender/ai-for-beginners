@@ -71,15 +71,17 @@ class EhfLevel1Test(unittest.TestCase):
             "by donation",
             "12 maximum, any combination of 12 total paying people.",
             "Complete the Quan Yin Virtual Classes (online) first.",
-            "Potluck lunch: please bring a dish to share.",
+            "Potluck, please bring a dish you share.",
             "Sleeping arrangements",
             "Overnight stays available at The Light House: $100 per night, breakfast included. Let us know in the form if you'd like to stay.",
             "Secure your spot by e-Transfer to quanyin144@gmail.com .",
             "No refunds, but if you can’t make it, your spot carries over to the next course.",
-            "Pay in full or pay half now and half at arrival.",
+            "Pay in full, pay half now and half at arrival, or pay the full amount at the door.",
             "Payment",
             "Pay in full $501.72 ($444 + HST)",
             "Half now, half at arrival $250.86 now ($222 + HST), $250.86 at arrival",
+            "Pay full amount at the door Nothing to pay online. $501.72 ($444 + HST) at the door",
+            "What dish are you bringing?",
             "EHF Holistic Services Canada Inc.",
             "More information about the EHF program",
         ):
@@ -157,6 +159,12 @@ class EhfLevel1Test(unittest.TestCase):
         self.assertIn('name="questions"', self.html)
         self.assertIn('name="payment" value="Pay in full" required', self.html)
         self.assertIn('name="payment" value="Half now, half at arrival"', self.html)
+        self.assertIn('name="payment" value="Pay full amount at the door"', self.html)
+        self.assertIn('<strong>Potluck, please bring a dish you share.</strong>', self.html)
+        self.assertNotIn("Potluck lunch", self.html)
+        self.assertRegex(self.html, r'<label for="dish">What dish are you bringing\?</label>\s*<input id="dish" name="dish"')
+        self.assertNotRegex(self.html, r'name="dish"[^>]*required')
+        self.assertIn('id="dish-block"', self.html)
         self.assertIn('name="overnight" value="No" required', self.html)
         self.assertIn('name="overnight" value="1 night"', self.html)
         self.assertIn('name="overnight" value="2 nights"', self.html)
@@ -308,6 +316,203 @@ process.stdout.write(JSON.stringify(out));
                 self.assertEqual(image.size, size, name)
                 self.assertEqual(len(image.getexif() or []), 0, name)
                 self.assertNotIn("exif", {key.lower() for key in image.info})
+
+    def test_donation_door_and_dish(self):
+        data = self.run_node(r"""
+const don = E.buildRegistration(Object.assign({}, base, {attendance: '5th+ (by donation)', payment: ''}), false);
+const donIgnored = E.buildRegistration(Object.assign({}, base, {attendance: '5th+ (by donation)', payment: 'Pay in full'}), false);
+const door = E.buildRegistration(Object.assign({}, base, {payment: 'Pay full amount at the door', dish: 'Lentil salad'}), false);
+const doorLater = E.buildRegistration(Object.assign({}, base, {attendance: '2nd ($222, 50% off)', payment: 'Pay full amount at the door'}), false);
+const nodish = E.buildRegistration(base, false);
+const waitDon = E.buildRegistration(Object.assign({}, base, {attendance: '5th+ (by donation)', payment: ''}), true);
+const out = {PAYMENT: E.PAYMENT, don: don.payload, donR: don.record, donC: E.confirmation(don), donF: E.fallback(don),
+  donIgnored: donIgnored.payload, door: door.payload, doorR: door.record, doorC: E.confirmation(door), doorF: E.fallback(door),
+  doorLaterC: E.confirmation(doorLater), nodish: nodish.payload, nodishR: nodish.record, waitDon: waitDon.payload};
+process.stdout.write(JSON.stringify(out));
+""")
+        self.assertEqual(data["PAYMENT"], ["Pay in full", "Half now, half at arrival", "Pay full amount at the door"])
+        self.assertEqual(data["don"]["Payment choice"], "By donation")
+        self.assertEqual(data["donIgnored"]["Payment choice"], "By donation")
+        self.assertEqual(data["donR"]["payment"], "By donation")
+        self.assertEqual(data["don"]["e-Transfer expected"], "By donation")
+        self.assertEqual(data["donC"]["title"], "You\u2019re registered.")
+        self.assertIn("by donation", " ".join(data["donC"]["lines"]))
+        self.assertNotIn("e-Transfer to", " ".join(data["donC"]["lines"]))
+        self.assertIn("Payment choice: By donation", data["donF"]["body"])
+        self.assertEqual(data["door"]["Payment choice"], "Pay full amount at the door")
+        self.assertEqual(data["door"]["e-Transfer expected"], "Nothing online, $501.72 at the door")
+        self.assertEqual(data["door"]["Dish"], "Lentil salad")
+        self.assertEqual(data["doorR"]["dish"], "Lentil salad")
+        door_text = " ".join(data["doorC"]["lines"])
+        self.assertIn("Nothing to pay online.", door_text)
+        self.assertIn("$501.72", door_text)
+        self.assertNotIn("Send your e-Transfer", door_text)
+        self.assertIn("Payment choice: Pay full amount at the door", data["doorF"]["body"])
+        self.assertIn("Dish: Lentil salad", data["doorF"]["body"])
+        self.assertIn("We\u2019ll email you the amount", " ".join(data["doorLaterC"]["lines"]))
+        self.assertEqual(data["nodish"]["Dish"], "None given")
+        self.assertIn("Dish: None given", data["donF"]["body"])
+        self.assertEqual(data["waitDon"]["Payment choice"], "None yet (waiting list)")
+
+    def test_delivery_paths(self):
+        data = self.run_node(r"""
+(async () => {
+  const calls = [];
+  const mk = (plan) => async (url, opts) => {
+    calls.push({url, ct: opts.headers['Content-Type'], body: opts.body});
+    const step = plan.shift();
+    if (step === 'throw') throw new TypeError('Failed to fetch');
+    return {ok: step.ok !== false, json: async () => { if (step.html) throw new Error('not json'); return step.data; }};
+  };
+  const built = E.buildRegistration(base, false);
+  const out = {};
+  const run = async (name, url, plan) => {
+    E.CONFIG.APPS_SCRIPT_URL = url;
+    calls.length = 0;
+    try { out[name] = {result: await E.send(built, mk(plan)), calls: calls.map(c => c.url)}; }
+    catch (e) { out[name] = {error: String(e.message), calls: calls.map(c => c.url)}; }
+    out[name].cts = calls.map(c => c.ct);
+    out[name].bodies = calls.map(c => c.body);
+  };
+  await run('noScript', '', [{data: {success: 'true'}}]);
+  await run('scriptOk', 'https://script.google.com/macros/s/X/exec', [{data: {ok: true, confirmationSent: true}}]);
+  await run('scriptDown', 'https://script.google.com/macros/s/X/exec', ['throw', {data: {success: 'true'}}]);
+  await run('scriptRejects', 'https://script.google.com/macros/s/X/exec', [{data: {ok: false}}, {data: {success: true}}]);
+  await run('bothDown', 'https://script.google.com/macros/s/X/exec', ['throw', {html: true, ok: false}]);
+  await run('challengeOnly', '', [{html: true, ok: false}]);
+  out.doneC = E.confirmation(built, {confirmationSent: true});
+  out.noC = E.confirmation(built, {confirmationSent: false});
+  process.stdout.write(JSON.stringify(out));
+})();
+""")
+        script = "https://script.google.com/macros/s/X/exec"
+        fs = "https://formsubmit.co/ajax/" + TO
+        self.assertEqual(data["noScript"]["calls"], [fs])
+        self.assertEqual(data["scriptOk"]["calls"], [script])
+        self.assertEqual(data["scriptOk"]["cts"], ["text/plain;charset=utf-8"])
+        self.assertTrue(data["scriptOk"]["result"]["confirmationSent"])
+        record = json.loads(data["scriptOk"]["bodies"][0])
+        self.assertEqual(record["name"], "Sample Guest")
+        self.assertEqual(record["payment"], "Pay in full")
+        self.assertEqual(record["dish"], "")
+        self.assertTrue(record["id"])
+        self.assertEqual(data["scriptDown"]["calls"], [script, fs])
+        self.assertEqual(data["scriptDown"]["result"]["via"], "formsubmit")
+        self.assertEqual(data["scriptRejects"]["calls"], [script, fs])
+        self.assertIn("error", data["bothDown"])
+        self.assertIn("error", data["challengeOnly"])
+        self.assertIn("We\u2019ve emailed you a confirmation.", data["doneC"]["lines"])
+        self.assertNotIn("We\u2019ve emailed you a confirmation.", data["noC"]["lines"])
+        self.assertEqual(json.loads(data["scriptDown"]["bodies"][1])["Submission ID"], record["id"])
+
+    def test_apps_script_backend(self):
+        code = (ROOT / "ehf-level-1-backend" / "Code.gs").read_text(encoding="utf-8")
+        self.assertNotIn("Master Lee", code)
+        script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const ctx = {};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx);
+const base = {id: 'abc1', name: 'Sample Guest', email: 'guest@example.com', phone: '(905) 555-0100', city: 'Caledon East',
+  attendance: 'First time ($444)', overnight: '1 night', payment: 'Pay in full', expected: '$501.72 in full',
+  reference: 'Sample Guest EHF Level 1', dish: 'Lentil salad', questions: 'Is there parking?'};
+function services(opts) {
+  opts = opts || {};
+  const rows = [];
+  const sent = [];
+  const store = opts.store || {};
+  return {rows, sent, svc: {
+    sheet: {
+      getLastRow: () => rows.length,
+      appendRow: (r) => rows.push(r),
+      setFrozenRows: () => {},
+      getRange: (row, col, nrows, ncols) => ({
+        getValues: () => rows.slice(row - 1, row - 1 + nrows).map(r => r.slice(col - 1, col - 1 + ncols)),
+        setValues: (v) => { for (let i = 0; i < ncols; i++) rows[row - 1][col - 1 + i] = v[0][i]; }
+      })
+    },
+    mail: {getRemainingDailyQuota: () => opts.quota == null ? 90 : opts.quota,
+      sendEmail: (m) => { if (opts.failTo && m.to === opts.failTo) throw new Error('mail'); sent.push(m); }},
+    cache: {get: (k) => store[k] || null, put: (k, v) => { store[k] = v; }},
+    now: () => new Date('2027-01-02T15:00:00Z'),
+    format: () => 'Sat Jan 2, 2027, 10:00 AM'
+  }};
+}
+const out = {};
+let s = services();
+out.first = ctx.handleRegistration_(base, s.svc);
+out.firstRows = JSON.parse(JSON.stringify(s.rows)); out.firstSent = JSON.parse(JSON.stringify(s.sent));
+out.dup = ctx.handleRegistration_(base, s.svc); out.dupRows = s.rows.length; out.dupSent = s.sent.length;
+out.cool = ctx.handleRegistration_(Object.assign({}, base, {id: 'abc2'}), s.svc); out.coolRows = s.rows.map(r => r[r.length - 1]); out.coolSent = s.sent.length;
+const w = services();
+out.wait = ctx.handleRegistration_(Object.assign({}, base, {waitlist: true, payment: 'None yet (waiting list)'}), w.svc);
+out.waitSent = w.sent.map(m => m.to); out.waitRow = w.rows[1];
+const d = services();
+out.don = ctx.handleRegistration_(Object.assign({}, base, {attendance: '5th+ (by donation)', payment: 'By donation', expected: 'By donation', dish: ''}), d.svc);
+out.donConfirm = d.sent.find(m => m.to === 'guest@example.com').body;
+const f = services({failTo: 'guest@example.com'});
+out.failC = ctx.handleRegistration_(base, f.svc); out.failRow = f.rows[1].slice(-2);
+const q = services({quota: 1});
+out.quota = ctx.handleRegistration_(base, q.svc); out.quotaRows = q.rows.length; out.quotaSent = q.sent.length;
+out.bad = [ctx.handleRegistration_(Object.assign({}, base, {email: 'nope'}), services().svc), ctx.handleRegistration_(Object.assign({}, base, {name: ''}), services().svc)];
+const inj = services();
+ctx.handleRegistration_(Object.assign({}, base, {name: 'Eve\r\nBcc: x@y.z'}), inj.svc);
+out.injSubjects = inj.sent.map(m => m.subject);
+process.stdout.write(JSON.stringify(out));
+"""
+        out = json.loads(subprocess.run([NODE, "-e", script, str(ROOT / "ehf-level-1-backend" / "Code.gs")],
+                                        check=True, capture_output=True, text=True).stdout)
+        self.assertEqual(out["first"], {"ok": True, "confirmationSent": True})
+        header, row = out["firstRows"]
+        self.assertEqual(len(header), len(row))
+        self.assertEqual(row[-2:], ["Sent", "Sent"])
+        mails = {m["to"]: m for m in out["firstSent"]}
+        owner, guest = mails[TO], mails["guest@example.com"]
+        for fact in ("Name: Sample Guest", "Email: guest@example.com", "Phone: (905) 555-0100", "Town/city: Caledon East",
+                     "Price level: First time ($444)", "Overnight stay: 1 night", "Payment choice: Pay in full",
+                     "Dish: Lentil salad", "Questions: Is there parking?", "e-Transfer expected: $501.72 in full"):
+            self.assertIn(fact, owner["body"], fact)
+        self.assertEqual(owner["replyTo"], "guest@example.com")
+        self.assertEqual(guest["subject"], "You're registered for EHF Level 1")
+        self.assertEqual(guest["replyTo"], TO)
+        expected = "\n".join([
+            "You're registered, we'll see you soon.",
+            "",
+            "EHF Level 1 Certification Course, January 16\u201317, 2027",
+            "The Light House, 15606 The Gore Rd, Caledon East",
+            "",
+            "Class starts at 9 AM sharp on Saturday and runs until 3:30 PM, with the same schedule on Sunday. Please arrive half an hour early.",
+            "",
+            "Wear comfy clothes.",
+            "",
+            "Here's what you submitted:",
+            "Name: Sample Guest",
+            "Price level: First time ($444)",
+            "Payment: Pay in full",
+            "Overnight stay: 1 night",
+            "Dish: Lentil salad",
+            "Questions: Is there parking?",
+            "",
+            "See you there,",
+            "Carl",
+            "EHF Holistic Services Canada",
+        ])
+        self.assertEqual(guest["body"], expected)
+        self.assertEqual(out["dup"]["duplicate"], True)
+        self.assertEqual((out["dupRows"], out["dupSent"]), (2, 2))
+        self.assertTrue(out["cool"]["ok"] and not out["cool"]["confirmationSent"])
+        self.assertIn("Skipped (repeat within 10 minutes)", out["coolRows"][-1])
+        self.assertEqual(out["waitSent"], [TO])
+        self.assertEqual(out["waitRow"][-1], "Not needed (waiting list)")
+        self.assertIn("Payment: By donation", out["donConfirm"])
+        self.assertIn("Dish: None given", out["donConfirm"])
+        self.assertTrue(out["failC"]["ok"])
+        self.assertEqual(out["failRow"], ["Sent", "Failed"])
+        self.assertEqual((out["quota"]["ok"], out["quotaRows"], out["quotaSent"]), (True, 2, 0))
+        self.assertEqual([b["error"] for b in out["bad"]], ["bad_email", "missing_name"])
+        for subject in out["injSubjects"]:
+            self.assertNotIn("\n", subject)
 
 
 if __name__ == "__main__":
